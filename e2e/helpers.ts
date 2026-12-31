@@ -64,3 +64,45 @@ export async function fireOnPlayerAudio(page: Page, type: 'ended' | 'error') {
     player.dispatchEvent(new Event(eventType))
   }, type)
 }
+
+/** Log every assignment to an audio element's `src` on `window.__srcLog`. */
+export async function logSrcAssignments(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as any
+    w.__srcLog = []
+    const desc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+      ...desc,
+      set(value: string) {
+        w.__srcLog.push(String(value))
+        desc.set!.call(this, value)
+      },
+    })
+  })
+}
+
+/** Snapshot of the Player's <audio> element (the one with an onended handler). */
+export async function playerAudio(page: Page) {
+  return page.evaluate(() => {
+    const a = (window as any).__audios.find((x: HTMLAudioElement) => x.onended)
+    return {
+      paused: a.paused as boolean,
+      ended: a.ended as boolean,
+      currentTime: a.currentTime as number,
+      duration: a.duration as number,
+      src: a.src as string,
+    }
+  })
+}
+
+/** Resolve once the Player's audio is genuinely playing (time advancing). */
+export async function waitUntilPlaying(page: Page, timeout = 10_000) {
+  await page.waitForFunction(
+    () => {
+      const a = (window as any).__audios.find((x: HTMLAudioElement) => x.onended)
+      return a && !a.paused && a.currentTime > 0.05
+    },
+    null,
+    { timeout }
+  )
+}
