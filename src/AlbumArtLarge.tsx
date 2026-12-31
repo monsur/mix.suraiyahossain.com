@@ -10,12 +10,14 @@ function AlbumArtLarge(props: { track: TrackData; width: number }) {
       <img
         src={props.track.albumArtBack}
         width={imgWidth}
+        height={imgWidth}
         alt="album art back"
         style={backImgStyle}
       />
       <img
         src={props.track.albumArtFront}
         width={imgWidth}
+        height={imgWidth}
         alt="album art front"
       />
     </div>

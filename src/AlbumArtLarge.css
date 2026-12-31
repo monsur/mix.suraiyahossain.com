@@ -3,3 +3,9 @@
   margin-left: auto;
   margin-right: auto;
 }
+
+/* The width and height attributes reserve space while the art loads; after
+   that each image keeps its own proportions. */
+.AlbumArtLarge img {
+  height: auto;
+}

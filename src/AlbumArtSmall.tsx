@@ -24,6 +24,7 @@ function AlbumArtSmall(props: { track: TrackData; width: number }) {
         <img
           src={showFront ? props.track.albumArtFront : props.track.albumArtBack}
           width={props.width}
+          height={props.width}
           alt="album art"
         />
       </button>

@@ -37,6 +37,14 @@ describe('AlbumArtLarge', () => {
     })
   })
 
+  it('should reserve a square space before the images load', () => {
+    render(<AlbumArtLarge track={mockTrackData} width={800} />)
+
+    screen.getAllByRole('img').forEach((img) => {
+      expect(img).toHaveAttribute('height', '390')
+    })
+  })
+
   it('should cap image width at 900px total width', () => {
     render(<AlbumArtLarge track={mockTrackData} width={1200} />)
 

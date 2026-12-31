@@ -31,6 +31,12 @@ describe('AlbumArtSmall', () => {
     expect(img).toHaveAttribute('width', '350')
   })
 
+  it('should reserve a square space before the image loads', () => {
+    render(<AlbumArtSmall track={mockTrackData} width={350} />)
+
+    expect(screen.getByAltText('album art')).toHaveAttribute('height', '350')
+  })
+
   it('should toggle to back image when clicked', () => {
     render(<AlbumArtSmall track={mockTrackData} width={400} />)
 

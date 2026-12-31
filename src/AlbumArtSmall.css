@@ -1,3 +1,9 @@
 .AlbumArtSmall {
   margin-top: 0px;
 }
+
+/* The width and height attributes reserve space while the art loads; after
+   that each image keeps its own proportions. */
+.AlbumArtSmall img {
+  height: auto;
+}
