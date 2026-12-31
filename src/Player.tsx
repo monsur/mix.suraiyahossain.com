@@ -18,33 +18,49 @@ function Player(props: {
   const [isPlaying, setIsPlaying] = useState(false);
 
   const audioRef = useRef(new Audio());
-  audioRef.current.onended = () => {
-    const oldTrackPos = props.currentTrackPos + 1;
-    if (oldTrackPos < props.tracks.length) {
-      props.setCurrentTrackPos(oldTrackPos);
-    } else {
-      setIsPlaying(false);
-      props.setCurrentTrackPos(0);
-    }
-  };
+
+  // Attach audio event handlers in an effect (not during render) so they
+  // always see the latest props.
+  const { currentTrackPos, setCurrentTrackPos, tracks } = props;
+  useEffect(() => {
+    const audio = audioRef.current;
+    audio.onended = () => {
+      const nextPos = currentTrackPos + 1;
+      if (nextPos < tracks.length) {
+        setCurrentTrackPos(nextPos);
+      } else {
+        setIsPlaying(false);
+        setCurrentTrackPos(0);
+      }
+    };
+    return () => {
+      audio.onended = null;
+    };
+  }, [currentTrackPos, setCurrentTrackPos, tracks]);
 
   // Handle audio errors
-  audioRef.current.onerror = () => {
-    const error = new Error(`Audio playback error: ${currentTrack.url}`);
-    Logger.error("Player", "audio-error", error.message, currentTrack.year);
-    Sentry.captureException(error, {
-      tags: {
-        component: "Player",
-        errorType: "audio-playback",
-      },
-      extra: {
-        trackUrl: currentTrack.url,
-        trackTitle: currentTrack.title,
-        trackArtist: currentTrack.artist,
-        year: currentTrack.year,
-      },
-    });
-  };
+  useEffect(() => {
+    const audio = audioRef.current;
+    audio.onerror = () => {
+      const error = new Error(`Audio playback error: ${currentTrack.url}`);
+      Logger.error("Player", "audio-error", error.message, currentTrack.year);
+      Sentry.captureException(error, {
+        tags: {
+          component: "Player",
+          errorType: "audio-playback",
+        },
+        extra: {
+          trackUrl: currentTrack.url,
+          trackTitle: currentTrack.title,
+          trackArtist: currentTrack.artist,
+          year: currentTrack.year,
+        },
+      });
+    };
+    return () => {
+      audio.onerror = null;
+    };
+  }, [currentTrack]);
 
   function handleNext(): void {
     let pos = props.currentTrackPos;
@@ -109,7 +125,7 @@ function Player(props: {
     } else {
       pause();
     }
-     
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying]);
 
   useEffect(() => {

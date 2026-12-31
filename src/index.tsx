@@ -6,6 +6,7 @@ import App from "./App";
 import reportWebVitals from "./reportWebVitals";
 import { ErrorFallback } from "./ErrorFallback";
 import "@fontsource/pontano-sans";
+import "@fontsource/libre-caslon-text/400-italic.css";
 
 // Initialize Sentry error tracking
 if (import.meta.env.VITE_SENTRY_DSN) {
@@ -15,8 +16,8 @@ if (import.meta.env.VITE_SENTRY_DSN) {
     integrations: [
       Sentry.browserTracingIntegration(),
       Sentry.replayIntegration({
-        maskAllText: false,
-        blockAllMedia: false,
+        maskAllText: true,
+        blockAllMedia: true,
       }),
     ],
 
