@@ -8,7 +8,13 @@ function AlbumArt(props: { track: TrackData }) {
   const breakpoint = 505;
 
   React.useEffect(() => {
-    window.addEventListener("resize", () => setWidth(window.innerWidth));
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    // The initial width was read during render, before this listener existed.
+    // Re-sync in case the window was resized in between (the event would have
+    // been missed, leaving the wrong layout until the next resize).
+    onResize();
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
   return width < breakpoint ? (

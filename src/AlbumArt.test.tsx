@@ -149,4 +149,32 @@ describe('AlbumArt', () => {
     expect(screen.getByTestId('album-art-small')).toBeInTheDocument()
     expect(screen.queryByTestId('album-art-large')).not.toBeInTheDocument()
   })
+
+  it('should pick up a resize that happened before the listener was attached', () => {
+    // Simulates the window being resized after the first render read
+    // innerWidth but before the resize listener was registered.
+    let reads = 0
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      get: () => (reads++ === 0 ? 1024 : 400),
+    })
+
+    render(<AlbumArt track={mockTrackData} />)
+
+    expect(screen.getByTestId('album-art-small')).toBeInTheDocument()
+    expect(screen.queryByTestId('album-art-large')).not.toBeInTheDocument()
+  })
+
+  it('should remove its resize listener on unmount', () => {
+    const add = vi.spyOn(window, 'addEventListener')
+    const remove = vi.spyOn(window, 'removeEventListener')
+
+    const { unmount } = render(<AlbumArt track={mockTrackData} />)
+    const added = add.mock.calls.find(([type]) => type === 'resize')![1]
+    unmount()
+
+    expect(remove).toHaveBeenCalledWith('resize', added)
+    add.mockRestore()
+    remove.mockRestore()
+  })
 })
