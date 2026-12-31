@@ -47,10 +47,7 @@ describe('Logger', () => {
     it('also logs to the console', () => {
       Logger.log('Player', 'click', 'play')
 
-      expect(consoleLog).toHaveBeenCalledWith('event', 'click', {
-        event_category: 'Player',
-        event_label: '[Player, click] play',
-      })
+      expect(consoleLog).toHaveBeenCalledWith('[Player, click] play')
     })
 
     it('does not throw when gtag is unavailable', () => {

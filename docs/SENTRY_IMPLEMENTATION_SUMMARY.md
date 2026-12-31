@@ -78,7 +78,6 @@ Complete error tracking and monitoring system using Sentry for your music player
 ✅ **Production Mode:**
   - Errors automatically sent to Sentry
   - Source maps for TypeScript debugging
-  - Session replay on errors (text masked, media blocked)
   - Performance monitoring
 
 ### 5. Error Context
@@ -207,7 +206,6 @@ npm install --save-dev --save-exact @sentry/vite-plugin@<version>   # check npm 
 **Free tier includes:**
 - 5,000 errors/month
 - 10,000 performance transactions/month
-- 50 session replays/month
 - 30-day retention
 - 1 user
 
@@ -218,9 +216,8 @@ For a personal project, this is more than enough!
 1. **Add User Context** - If you add user accounts, identify users in Sentry
 2. **Custom Tags** - Add more custom tags for filtering (browser, device type, etc.)
 3. **Performance Monitoring** - Already enabled! Check "Performance" tab in Sentry
-4. **Session Replay** - Already enabled! Watch user sessions when errors occur
-5. **Release Tracking** - Tag deploys with version numbers
-6. **Slack Integration** - Get notified in Slack when errors occur
+4. **Release Tracking** - Tag deploys with version numbers
+5. **Slack Integration** - Get notified in Slack when errors occur
 
 ## Support
 

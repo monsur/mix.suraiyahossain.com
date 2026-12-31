@@ -154,11 +154,11 @@ describe('Loader error handling', () => {
     it('uses Math.random to pick swap positions', () => {
       const random = vi.spyOn(Math, 'random').mockReturnValue(0)
 
-      // With random always 0, every element is swapped with index 0.
+      // Fisher-Yates makes one draw per position except the last one left.
       const result = Loader.shuffleArray(['a', 'b', 'c'])
 
-      expect(random).toHaveBeenCalledTimes(3)
-      expect([...result].sort()).toEqual(['a', 'b', 'c'])
+      expect(random).toHaveBeenCalledTimes(2)
+      expect(result).toEqual(['b', 'c', 'a'])
       random.mockRestore()
     })
   })

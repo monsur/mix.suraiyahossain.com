@@ -1,5 +1,6 @@
 import Root from "./Root";
-import { createHashRouter, RouterProvider } from "react-router-dom";
+import { createHashRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import Globals from "./Globals";
 import Loader from "./Loader";
 import { RouteErrorFallback } from "./ErrorFallback";
@@ -34,6 +35,7 @@ const router = createHashRouter([
     path: "/shuffle",
     element: <Root />,
     errorElement: <RouteErrorFallback />,
+    hydrateFallbackElement: <></>,
     loader: async () => {
       return loader.loadAll(true);
     },
@@ -42,6 +44,7 @@ const router = createHashRouter([
     path: "/*",
     element: <Root />,
     errorElement: <RouteErrorFallback />,
+    hydrateFallbackElement: <></>,
     loader: async ({ params }) => {
       const year = getYear(params["*"]);
       return loader.loadYear(year);

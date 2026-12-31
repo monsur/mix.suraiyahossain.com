@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { useLoaderData } from "react-router-dom";
+import { useLoaderData } from "react-router";
 import { TrackData } from "./Types";
 import AlbumArt from "./AlbumArt";
 import Navigation from "./Navigation";
@@ -41,7 +41,8 @@ function Root() {
     }
   });
 
-  const audioRef = useRef(new Audio());
+  // Created on first use so re-renders do not allocate throwaway elements.
+  const preloadRef = useRef<HTMLAudioElement | null>(null);
   useEffect(() => {
     if (!Globals.ENABLE_NEXT_TRACK_PRELOAD) {
       // TODO: Track preloading needs more debugging before its ready.
@@ -50,8 +51,9 @@ function Root() {
     if (nextTrack != null) {
       const nextTrackUrl = nextTrack.url;
       const timeoutId = setTimeout(function () {
-        audioRef.current.src = nextTrackUrl;
-        audioRef.current.load();
+        preloadRef.current ??= new Audio();
+        preloadRef.current.src = nextTrackUrl;
+        preloadRef.current.load();
       }, Globals.NEXT_TRACK_PRELOAD_SECONDS * 1000);
       return () => {
         clearTimeout(timeoutId);

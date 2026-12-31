@@ -52,6 +52,14 @@ test.describe('Player stays in sync with the audio element', () => {
     expect(await playPause(page).innerHTML()).toBe(playingIcon)
   })
 
+  test('can be operated from the keyboard', async ({ page }) => {
+    await page.goto('/')
+    const button = page.getByRole('button', { name: 'Play' })
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused()
+  })
+
   test('keeps playing when the user skips to the next track', async ({ page }) => {
     const { playingIcon } = await startPlayback(page)
     const first = await playerAudio(page)

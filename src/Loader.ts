@@ -26,8 +26,9 @@ export default class Loader {
   }
 
   static shuffleArray<T>(arr: T[]): T[] {
-    for (let i = 0; i < arr.length; i++) {
-      const j = Math.floor(Math.random() * arr.length);
+    // Fisher-Yates: every ordering is equally likely.
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
       const temp = arr[i];
       arr[i] = arr[j];
       arr[j] = temp;
@@ -105,36 +106,29 @@ export default class Loader {
     return sourceData as Partial<TrackData>;
   }
 
-  loadAll(shuffle: boolean): Promise<TrackData[]> {
-    return new Promise((resolve, reject) => {
-      const years: number[] = [];
-      for (let year = Globals.MIN_YEAR; year <= Globals.MAX_YEAR; year++) {
-        years.push(year);
-      }
+  async loadAll(shuffle: boolean): Promise<TrackData[]> {
+    const years: number[] = [];
+    for (let year = Globals.MIN_YEAR; year <= Globals.MAX_YEAR; year++) {
+      years.push(year);
+    }
 
-      let tracks: TrackData[] = [];
-      Promise.all(years.map((year) => this.loadYear(year)))
-        .then((data) => {
-          tracks = data.flat();
-          if (shuffle) {
-            tracks = Loader.shuffleArray(tracks);
-          }
-          resolve(tracks);
-        })
-        .catch((error) => {
-          Logger.error("Loader", "load-all-error", "Failed to load all tracks", 0);
-          Sentry.captureException(error, {
-            tags: {
-              component: "Loader",
-              errorType: "data-loading-all",
-            },
-            extra: {
-              yearRange: `${Globals.MIN_YEAR}-${Globals.MAX_YEAR}`,
-              shuffle,
-            },
-          });
-          reject(error);
-        });
-    });
+    try {
+      const data = await Promise.all(years.map((year) => this.loadYear(year)));
+      const tracks = data.flat();
+      return shuffle ? Loader.shuffleArray(tracks) : tracks;
+    } catch (error) {
+      Logger.error("Loader", "load-all-error", "Failed to load all tracks", 0);
+      Sentry.captureException(error, {
+        tags: {
+          component: "Loader",
+          errorType: "data-loading-all",
+        },
+        extra: {
+          yearRange: `${Globals.MIN_YEAR}-${Globals.MAX_YEAR}`,
+          shuffle,
+        },
+      });
+      throw error;
+    }
   }
 }

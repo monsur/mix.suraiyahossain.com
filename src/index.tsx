@@ -3,7 +3,6 @@ import ReactDOM from "react-dom/client";
 import * as Sentry from "@sentry/react";
 import "./index.css";
 import App from "./App";
-import reportWebVitals from "./reportWebVitals";
 import { ErrorFallback } from "./ErrorFallback";
 import "@fontsource/pontano-sans";
 import "@fontsource/libre-caslon-text/400-italic.css";
@@ -13,20 +12,22 @@ if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({
     dsn: import.meta.env.VITE_SENTRY_DSN,
     environment: import.meta.env.MODE,
+    // The SDK collects all of this by default. A public music player needs
+    // none of it to debug an error.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      // Keep only the browser name and version, needed to reproduce bugs.
+      httpHeaders: { request: { allow: ["User-Agent"] }, response: false },
+      httpBodies: [],
+      urlQueryParams: false,
+    },
     integrations: [
       Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration({
-        maskAllText: true,
-        blockAllMedia: true,
-      }),
     ],
 
     // Performance Monitoring
     tracesSampleRate: import.meta.env.PROD ? 0.1 : 1.0, // 10% in production, 100% in dev
-
-    // Session Replay
-    replaysSessionSampleRate: 0.1, // 10% of sessions
-    replaysOnErrorSampleRate: 1.0, // 100% of sessions with errors
 
     // Only send errors in production
     beforeSend(event, hint) {
@@ -47,14 +48,8 @@ root.render(
   <React.StrictMode>
     <Sentry.ErrorBoundary
       fallback={(errorData) => <ErrorFallback error={errorData.error} resetError={errorData.resetError} />}
-      showDialog
     >
       <App />
     </Sentry.ErrorBoundary>
   </React.StrictMode>
 );
-
-// If you want to start measuring performance in your app, pass a function
-// to log results (for example: reportWebVitals(console.log))
-// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
-reportWebVitals();

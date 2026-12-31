@@ -15,12 +15,18 @@ function AlbumArtSmall(props: { track: TrackData; width: number }) {
 
   return (
     <div className="AlbumArtSmall">
-      <img
-        src={showFront ? props.track.albumArtFront : props.track.albumArtBack}
-        width={props.width}
+      <button
+        type="button"
+        className="iconButton"
+        aria-label="Flip album art"
         onClick={handleClick}
-        alt="album art"
-      />
+      >
+        <img
+          src={showFront ? props.track.albumArtFront : props.track.albumArtBack}
+          width={props.width}
+          alt="album art"
+        />
+      </button>
     </div>
   );
 }

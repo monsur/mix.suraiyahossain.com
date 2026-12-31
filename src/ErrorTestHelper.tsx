@@ -18,7 +18,7 @@
  */
 
 import * as Sentry from "@sentry/react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import "./ErrorTestHelper.css";
 
 export function ErrorTestHelper() {

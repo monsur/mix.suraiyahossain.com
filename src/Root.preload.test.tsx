@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, fireEvent, screen, act } from '@testing-library/react'
-import { useLoaderData } from 'react-router-dom'
+import { useLoaderData } from 'react-router'
 import Root from './Root'
 import Globals from './Globals'
 import { mockTrackList } from './test/mocks/trackData'
 
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router', () => ({
   useLoaderData: vi.fn(),
 }))
 

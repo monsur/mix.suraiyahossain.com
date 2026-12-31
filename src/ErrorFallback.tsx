@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useRouteError, useNavigate } from "react-router-dom";
+import { useRouteError, useNavigate } from "react-router";
 import * as Sentry from "@sentry/react";
 import "./ErrorFallback.css";
 

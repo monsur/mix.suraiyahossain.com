@@ -3,10 +3,9 @@ import * as Sentry from "@sentry/react";
 export default class Logger {
   static logToServer = (category: string, action: string, label: string) => {
     if (window["console"]) {
-      window["console"].log("event", action, {
-        event_category: category,
-        event_label: label,
-      });
+      // One string, so it stays readable in Sentry breadcrumbs. The label
+      // already includes the category and action.
+      window["console"].log(label);
     }
     if (window["gtag"]) {
       window["gtag"]("event", action, {

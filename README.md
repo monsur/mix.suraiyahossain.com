@@ -73,7 +73,9 @@ Notes from past updates:
 
 - **Upgrade majors in small groups** and run the checks between them. Vite and `@vitejs/plugin-react` move together, as do `vitest` and its `@vitest/*` packages.
 - **TypeScript is limited by `typescript-eslint`.** Check its `typescript` peer range before upgrading TypeScript (TypeScript 7 was blocked on this at the end of 2026). Don't force it with `--legacy-peer-deps`; that leaves a broken dependency tree.
-- **`@sentry/vite-plugin` is pinned to an exact version** because newer releases pull in a vulnerable `glob`. Re-check `npm audit` and unpin when a patched release is out.
+- **`package.json` has an `overrides` entry forcing a patched `glob`** under `@sentry/bundler-plugins`, which still asks for a vulnerable range. On each update, remove it and run `npm audit`; keep it removed if the audit is clean.
+- **`npm outdated` misses renamed packages.** React Router 8 ships only as `react-router`; the old `react-router-dom` stayed on 7.x and looked current.
+- **The override affects source map upload**, which only runs on `npm run deploy`. Check that the first deploy after a change shows source maps in Sentry.
 - **`npm audit fix --force` is rarely the answer.** Read what it would change first.
 - **After changing dependencies, re-test the production build**, not just dev. The Content-Security-Policy only exists in the build (see [Security](#security)).
 
@@ -247,7 +249,7 @@ This runs `npm run build` then pushes the `build` folder to the `gh-pages` branc
 
 - **Content-Security-Policy.** `vite.config.mts` (`cspPlugin`) injects a CSP `<meta>` tag into the **production build only**; the dev server doesn't have one, because React Fast Refresh needs inline scripts. Inline scripts such as the Google Analytics bootstrap are allowed by hash, so there is no `'unsafe-inline'` for scripts. **If you add a new third-party host** (analytics, fonts, CDN, a different S3 region or bucket URL, a different Sentry region), add it to the matching directive in `cspPlugin`, then run `npm run test:e2e:prod`; the "no CSP violations" test will fail if something is still blocked.
 - **Fonts are self-hosted** via `@fontsource` packages (no Google Fonts requests).
-- **Sentry Session Replay masks all text and blocks media**, so recordings don't capture page content.
+- **Sentry collects no user info, cookies, bodies or query strings**, and no headers except User-Agent (`dataCollection` in `src/index.tsx`). Its defaults collect all of them, so re-check new options after a major upgrade.
 - **Source maps** are uploaded to Sentry and never published (see the deploy note above).
 - **Secrets** live in `.env`, which is gitignored. `VITE_`-prefixed variables are embedded in the public bundle by design (the Sentry DSN is public); `SENTRY_AUTH_TOKEN` must never get a `VITE_` prefix.
 - **Dependencies:** run `npm audit` as part of the annual update.
@@ -258,8 +260,8 @@ This runs `npm run build` then pushes the `build` folder to the `gh-pages` branc
 - **React 19** - UI framework
 - **TypeScript 6** - Type safety
 - **Vite 8** - Build tool and dev server
-- **React Router 7** - Hash-based routing
-- **Sentry 11** - Error tracking and session replay
+- **React Router 8** - Hash-based routing
+- **Sentry 11** - Error tracking
 - **vite-plugin-svgr** - SVG as React components
 
 ### Testing

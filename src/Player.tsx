@@ -219,15 +219,34 @@ function Player(props: {
 
   return (
     <div className="Player">
-      <PrevIcon style={iconStyle} onClick={handlePrev} />
-      <span className="playPause">
+      <button
+        type="button"
+        className="iconButton"
+        aria-label="Previous track"
+        onClick={handlePrev}
+      >
+        <PrevIcon style={iconStyle} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="iconButton playPause"
+        aria-label={isPlaying ? "Pause" : "Play"}
+        onClick={() => handlePlayPause(!isPlaying)}
+      >
         {isPlaying ? (
-          <PauseIcon style={iconStyle} onClick={() => handlePlayPause(false)} />
+          <PauseIcon style={iconStyle} aria-hidden="true" />
         ) : (
-          <PlayIcon style={iconStyle} onClick={() => handlePlayPause(true)} />
+          <PlayIcon style={iconStyle} aria-hidden="true" />
         )}
-      </span>
-      <NextIcon style={iconStyle} onClick={handleNext} />
+      </button>
+      <button
+        type="button"
+        className="iconButton"
+        aria-label="Next track"
+        onClick={handleNext}
+      >
+        <NextIcon style={iconStyle} aria-hidden="true" />
+      </button>
     </div>
   );
 }

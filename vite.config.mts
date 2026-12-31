@@ -24,10 +24,11 @@ function cspPlugin(): Plugin {
           "font-src 'self' data:",
           "media-src 'self' https://s3.amazonaws.com",
           "connect-src 'self' https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.g.doubleclick.net https://www.google.com https://www.googletagmanager.com",
-          "worker-src 'self' blob:",
           "object-src 'none'",
+          "frame-src 'none'",
           "base-uri 'self'",
           "form-action 'self'",
+          'upgrade-insecure-requests',
         ].join('; ')
         return html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`)
       },
@@ -77,12 +78,15 @@ export default defineConfig(({ mode, command }) => {
         errorHandler: (err) => {
           throw err
         },
+        // No build analytics sent to Sentry.
+        telemetry: false,
         org: env.SENTRY_ORG,
         project: env.SENTRY_PROJECT,
         authToken: env.SENTRY_AUTH_TOKEN,
         sourcemaps: {
           assets: './build/**',
-          filesToDeleteAfterUpload: ['./build/**/*.map'],
+          // Remove every .map from the build, so none is ever published.
+          delete: true,
         },
         release: {
           name: env.SENTRY_RELEASE || `${Date.now()}`,

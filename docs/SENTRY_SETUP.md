@@ -11,7 +11,6 @@ This project uses [Sentry](https://sentry.io) for error tracking and monitoring.
 ✅ **Logger Integration** - Logs errors to console, Google Analytics, and Sentry
 ✅ **Error Fallback UI** - User-friendly error screen
 ✅ **Source Maps** - Uploaded to Sentry for readable production stack traces (see [Source Map Upload](#source-map-upload-optional) for how to trigger it)
-✅ **Session Replay** - Records sessions when errors occur (all text is masked and all media blocked, so recordings don't capture page content)
 
 ## Setup Instructions
 
@@ -165,7 +164,6 @@ When an error occurs, Sentry receives:
    - User context
    - Breadcrumbs timeline
    - Tags and metadata
-   - Session replay (if error occurred during recorded session)
 
 ## Source Map Upload (Optional)
 
@@ -226,7 +224,6 @@ To avoid being overwhelmed:
 - 1 user
 - 30-day retention
 - 10,000 performance transactions/month
-- 50 session replays/month
 
 For a personal project, the free tier should be plenty!
 
@@ -259,7 +256,7 @@ The Playwright test `reports uncaught errors to Sentry` (`npm run test:e2e:prod`
 ### "Too many errors being reported"
 
 1. Review **beforeSend** hook in [src/index.tsx](src/index.tsx) to filter errors
-2. Adjust sample rates in [src/index.tsx](src/index.tsx) (currently 10% of sessions for performance and replay in production, 100% of sessions with errors for replay)
+2. Adjust sample rates in [src/index.tsx](src/index.tsx) (currently 10% of sessions for performance in production)
 3. Set up better alert rules to reduce notifications
 
 ## Additional Resources
