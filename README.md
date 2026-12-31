@@ -89,7 +89,11 @@ Notes from past updates:
  * Use AI to extract track names from back.jpg into the correct json format.
  * Run `node create_track_names.js {YEAR}` to add an `src` field with the track filename to the json.
  * Rename each MP3 file to those file names
- * Edit MP3 ID3 tags
+ * Make a small thumbnail of the front cover to embed in the MP3s (`sips` is built into macOS). It is saved to the Desktop so it isn't deployed with the site:
+   ```bash
+   sips -Z 600 -s formatOptions 80 public/years/{YEAR}/front.jpg --out ~/Desktop/thumbnail-{YEAR}.jpg
+   ```
+ * Edit MP3 ID3 tags. For the artwork, use the thumbnail, not the full-size `front.jpg`, and replace any art already embedded. Embedded art has to download before the music can play (2025's was 1.1 MB per track).
  * Create a zip of the MP3s named `{mixTitle}.zip`, where `mixTitle` is the value in data.json (e.g. `TwentyTwentyFive.zip`)
  * Upload to S3 (bucket `mix.suraiyahossain.com`): tracks go in `{YEAR}/tracks/`, the zip goes in `{YEAR}/`
  * Update `MAX_YEAR` in src/Globals.ts to the new year
