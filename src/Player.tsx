@@ -110,7 +110,8 @@ function Player(props: {
             year: currentTrack.year,
           },
         });
-        throw e;
+        // Don't re-throw: the error is already reported above, and re-throwing
+        // from a .catch() handler only creates an unhandled promise rejection.
       }
     });
   }
