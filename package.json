@@ -20,7 +20,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "predeploy": "npm run build",
+    "predeploy": "SENTRY_UPLOAD=1 npm run build",
     "deploy": "gh-pages -d build",
     "test": "vitest",
     "test:ui": "vitest --ui",

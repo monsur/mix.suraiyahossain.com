@@ -90,8 +90,9 @@ All errors include:
 - Custom context (track info, year, etc.)
 
 ### 6. Source Maps
-✅ Upload during production builds **when `SENTRY_AUTH_TOKEN` is set in the shell** (not just in `.env`; see SENTRY_SETUP.md)
-✅ Source maps deleted after upload (not deployed); without the token they are published publicly
+✅ Uploaded automatically by `npm run deploy` (the `predeploy` build sets `SENTRY_UPLOAD=1`; credentials come from `.env`)
+✅ Source maps deleted after upload, so they are never published
+✅ A deploy fails if the token is missing or the upload fails; ordinary builds create no source maps and upload nothing
 ✅ Exact TypeScript line numbers in Sentry
 ✅ Configurable via environment variables
 
@@ -129,7 +130,7 @@ Error appears in Sentry dashboard with full context
 | Console logging | ✅ Yes | ✅ Yes |
 | Error Fallback UI | ✅ Yes | ✅ Yes |
 | Stack traces shown | ✅ Yes (in UI) | ❌ No (in Sentry only) |
-| Source maps uploaded | ❌ No | ✅ Yes (needs the token in the shell) |
+| Source maps uploaded | ❌ No | ✅ Yes, on `npm run deploy` only |
 
 ## What You Need to Do
 
@@ -151,9 +152,8 @@ Error appears in Sentry dashboard with full context
    # Trigger a test error to verify Sentry receives it
    ```
 
-4. **Deploy** (load `.env` into the shell first so source maps upload and stay private):
+4. **Deploy** (source maps upload automatically and are never published):
    ```bash
-   set -a; source .env; set +a
    npm run deploy
    ```
 

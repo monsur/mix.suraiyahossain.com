@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import svgr from 'vite-plugin-svgr'
 import { sentryVitePlugin } from "@sentry/vite-plugin"
@@ -36,34 +36,67 @@ function cspPlugin(): Plugin {
 }
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [
-    svgr(),
-    react(),
-    cspPlugin(),
-    // Upload source maps to Sentry for better error tracking
-    // Only run when SENTRY_AUTH_TOKEN is available (production builds)
-    process.env.SENTRY_AUTH_TOKEN && sentryVitePlugin({
-      org: process.env.SENTRY_ORG,
-      project: process.env.SENTRY_PROJECT,
-      authToken: process.env.SENTRY_AUTH_TOKEN,
-      sourcemaps: {
-        assets: './build/**',
-        filesToDeleteAfterUpload: ['./build/**/*.map'],
-      },
-      release: {
-        name: process.env.SENTRY_RELEASE || `${Date.now()}`,
-        deploy: {
-          env: 'production',
+export default defineConfig(({ mode, command }) => {
+  // Vite only exposes VITE_* variables from .env to the app. This config also
+  // needs the (secret) SENTRY_* ones, so load every variable from .env files.
+  // Variables set in the real shell environment take precedence.
+  const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
+
+  // Source maps are generated only for a deploy (`npm run deploy` sets
+  // SENTRY_UPLOAD=1 via its predeploy script), where they are uploaded to Sentry
+  // and then deleted from the build. Ordinary builds (local preview, E2E runs)
+  // skip them entirely: they would only end up published with the site, and we
+  // don't want a Sentry release created for every local build.
+  const isDeployBuild = command === 'build' && env.SENTRY_UPLOAD === '1'
+  if (isDeployBuild && !env.SENTRY_AUTH_TOKEN) {
+    throw new Error(
+      'Deploy build needs SENTRY_AUTH_TOKEN (with SENTRY_ORG and SENTRY_PROJECT) in .env ' +
+        'so source maps can be uploaded. Without it Sentry stack traces would be minified.'
+    )
+  }
+  const uploadSourceMaps = isDeployBuild
+  if (command === 'build') {
+    console.log(
+      uploadSourceMaps
+        ? '[sentry] Deploy build: source maps will be uploaded to Sentry, then removed from the build.'
+        : '[sentry] Regular build: no source maps, nothing uploaded (`npm run deploy` uploads them).'
+    )
+  }
+
+  return {
+    plugins: [
+      svgr(),
+      react(),
+      cspPlugin(),
+      // Upload source maps to Sentry for readable stack traces.
+      uploadSourceMaps && sentryVitePlugin({
+        // By default an upload failure (bad token, offline, ...) is only logged
+        // and the build "succeeds" with unreadable traces. Fail the build
+        // instead, so `npm run deploy` stops rather than publishing a release
+        // Sentry can't read.
+        errorHandler: (err) => {
+          throw err
         },
-      },
-    }),
-  ].filter(Boolean),
-  build: {
-    outDir: 'build',
-    // Enable source maps for Sentry
-    sourcemap: true,
-  },
-  // For custom domain, base is '/'
-  base: '/',
+        org: env.SENTRY_ORG,
+        project: env.SENTRY_PROJECT,
+        authToken: env.SENTRY_AUTH_TOKEN,
+        sourcemaps: {
+          assets: './build/**',
+          filesToDeleteAfterUpload: ['./build/**/*.map'],
+        },
+        release: {
+          name: env.SENTRY_RELEASE || `${Date.now()}`,
+          deploy: {
+            env: 'production',
+          },
+        },
+      }),
+    ].filter(Boolean),
+    build: {
+      outDir: 'build',
+      sourcemap: uploadSourceMaps,
+    },
+    // For custom domain, base is '/'
+    base: '/',
+  }
 })

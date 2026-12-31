@@ -237,18 +237,18 @@ npm run deploy
 
 This runs `npm run build` then pushes the `build` folder to the `gh-pages` branch.
 
-> **Source maps and Sentry:** the build only uploads source maps to Sentry (and deletes them from `build/`) when `SENTRY_AUTH_TOKEN` is set in your shell. Vite does **not** read `.env` for `vite.config.mts`, so a plain `npm run deploy` skips the upload and publishes the `.map` file publicly. To upload and keep them private:
+> **Source maps and Sentry:** `npm run deploy` builds with `SENTRY_UPLOAD=1` (set by the `predeploy` script), which makes the build upload source maps to Sentry using the `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` values in `.env`, then delete them from `build/` so they are never published. Nothing extra to do when deploying.
 >
-> ```bash
-> set -a; source .env; set +a
-> npm run deploy
-> ```
+> - Ordinary builds (`npm run build`, `preview`, the E2E tests) generate **no** source maps and upload nothing.
+> - If the token is missing, or the upload fails (bad token, offline), the deploy **stops with an error** instead of publishing a site with unreadable Sentry traces or public `.map` files.
+> - To confirm after a deploy: Sentry → Releases should show a new release with source maps.
 
 ## Security
 
 - **Content-Security-Policy.** `vite.config.mts` (`cspPlugin`) injects a CSP `<meta>` tag into the **production build only**; the dev server doesn't have one, because React Fast Refresh needs inline scripts. Inline scripts such as the Google Analytics bootstrap are allowed by hash, so there is no `'unsafe-inline'` for scripts. **If you add a new third-party host** (analytics, fonts, CDN, a different S3 region or bucket URL, a different Sentry region), add it to the matching directive in `cspPlugin`, then run `npm run test:e2e:prod`; the "no CSP violations" test will fail if something is still blocked.
 - **Fonts are self-hosted** via `@fontsource` packages (no Google Fonts requests).
 - **Sentry Session Replay masks all text and blocks media**, so recordings don't capture page content.
+- **Source maps** are uploaded to Sentry and never published (see the deploy note above).
 - **Secrets** live in `.env`, which is gitignored. `VITE_`-prefixed variables are embedded in the public bundle by design (the Sentry DSN is public); `SENTRY_AUTH_TOKEN` must never get a `VITE_` prefix.
 - **Dependencies:** run `npm audit` as part of the annual update.
 
@@ -271,7 +271,7 @@ This runs `npm run build` then pushes the `build` folder to the `gh-pages` branc
 
 ## Configuration Files
 
-- `vite.config.mts` - Vite build configuration, Sentry source maps, and the production CSP
+- `vite.config.mts` - Vite build configuration, Sentry source map upload (deploy builds only), and the production CSP
 - `vitest.config.mts` - Vitest test configuration
 - `playwright.config.ts` - Playwright E2E configuration (dev + production-build projects)
 - `tsconfig.json` - TypeScript configuration for source code

@@ -52,7 +52,7 @@ SENTRY_ORG=your-organization-slug
 SENTRY_PROJECT=your-project-slug
 ```
 
-**Note:** Source map upload is optional for initial testing. You can add it later when deploying to production. `VITE_SENTRY_DSN` is read by Vite from `.env` automatically, but `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are read from your **shell environment**, not from `.env` (see below).
+**Note:** Source map upload is optional for initial testing. You can add it later when deploying to production. The build config reads all of these from `.env` (a real shell variable, if set, takes precedence).
 
 ### 4. Test Locally (2 minutes)
 
@@ -187,17 +187,18 @@ Source maps allow Sentry to show you the exact line in your **TypeScript** code 
    SENTRY_PROJECT=your-project-slug
    ```
 
-3. **Load `.env` into your shell, then build or deploy:**
+3. **Deploy.** Nothing else to do:
    ```bash
-   set -a; source .env; set +a
-   npm run deploy      # or: npm run build
+   npm run deploy
    ```
 
-   > **Important:** Vite reads `VITE_*` variables from `.env` for the app, but `vite.config.mts` only sees variables in the shell environment. Without step 3, the Sentry plugin is skipped silently: no upload happens, Sentry stack traces stay minified, **and the `.map` file is published to the public site**.
+How it works (`vite.config.mts`):
 
-When the token is present, source maps are uploaded to Sentry during the build and then deleted from the `build/` folder, so they are not deployed to users.
+- `npm run deploy` runs a `predeploy` build with `SENTRY_UPLOAD=1`. Only that build generates source maps, uploads them to Sentry, and then deletes them from `build/` so they are not deployed to users.
+- Ordinary builds (`npm run build`, `npm run preview`, the Playwright tests) generate **no** source maps and upload nothing, so local work doesn't create Sentry releases.
+- A deploy **fails with an error** if `SENTRY_AUTH_TOKEN` is missing or the upload fails, rather than publishing unreadable stack traces or public `.map` files.
 
-To check a deploy: `ls build/assets/*.map` should find nothing after a build with the token loaded.
+To check a deploy: the build log shows `[sentry] Deploy build: source maps will be uploaded...`, `ls build/assets/*.map` finds nothing afterwards (zsh prints "no matches found"), and Sentry → **Releases** lists the new release with its artifacts.
 
 ## Alerts and Notifications
 
@@ -250,8 +251,8 @@ The Playwright test `reports uncaught errors to Sentry` (`npm run test:e2e:prod`
 
 ### "Source maps not working"
 
-1. Verify `SENTRY_AUTH_TOKEN` is set **in your shell** (`echo ${SENTRY_AUTH_TOKEN:+set}`), not just in `.env`. See [Source Map Upload](#source-map-upload-optional).
-2. Check build output for source map upload confirmation
+1. Verify `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are set in `.env`, and that the org/project slugs are right. A bad token makes the deploy fail with `Invalid org token (http status: 401)`.
+2. Make sure you deployed with `npm run deploy` (source maps are only uploaded by the deploy build, not by `npm run build`). Check the build log for `[sentry] Deploy build: ...`
 3. Ensure your Sentry token has `project:releases` scope
 4. Check Sentry project settings → Source Maps
 
