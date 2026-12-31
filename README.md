@@ -73,9 +73,9 @@ Notes from past updates:
 
 - **Upgrade majors in small groups** and run the checks between them. Vite and `@vitejs/plugin-react` move together, as do `vitest` and its `@vitest/*` packages.
 - **TypeScript is limited by `typescript-eslint`.** Check its `typescript` peer range before upgrading TypeScript (TypeScript 7 was blocked on this at the end of 2026). Don't force it with `--legacy-peer-deps`; that leaves a broken dependency tree.
-- **`package.json` has an `overrides` entry forcing a patched `glob`** under `@sentry/bundler-plugins`, which still asks for a vulnerable range. On each update, remove it and run `npm audit`; keep it removed if the audit is clean.
+- **`npm audit` reports moderate `glob` warnings under `@sentry/vite-plugin`.** It is a build-only tool. Don't force a newer `glob` with `overrides`: glob 15 breaks the plugin's source map upload, and only a real deploy shows it. Re-check after each plugin release.
 - **`npm outdated` misses renamed packages.** React Router 8 ships only as `react-router`; the old `react-router-dom` stayed on 7.x and looked current.
-- **The override affects source map upload**, which only runs on `npm run deploy`. Check that the first deploy after a change shows source maps in Sentry.
+- **Source map upload only runs on `npm run deploy`.** After upgrading the Sentry plugin, check that the next deploy shows source maps in Sentry.
 - **`npm audit fix --force` is rarely the answer.** Read what it would change first.
 - **After changing dependencies, re-test the production build**, not just dev. The Content-Security-Policy only exists in the build (see [Security](#security)).
 
