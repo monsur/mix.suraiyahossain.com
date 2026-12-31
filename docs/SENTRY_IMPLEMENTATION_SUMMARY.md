@@ -36,10 +36,12 @@ Complete error tracking and monitoring system using Sentry for your music player
 
 ```json
 {
-  "@sentry/react": "^8.x.x",
-  "@sentry/vite-plugin": "^2.x.x"
+  "@sentry/react": "^11.x.x",
+  "@sentry/vite-plugin": "5.3.0"
 }
 ```
+
+`@sentry/vite-plugin` is pinned to an exact version: newer releases depend on a `glob` version with known advisories (build-time only). Re-check `npm audit` and unpin when a patched release exists.
 
 ## Features Implemented
 
@@ -50,15 +52,15 @@ Complete error tracking and monitoring system using Sentry for your music player
 
 ### 2. Component-Specific Error Handling
 ✅ **Player Component:**
-  - Audio playback errors
-  - Play/pause failures
+  - Audio playback errors (the `<audio>` element's `error` event)
+  - `play()` failures (autoplay blocked, bad source); the UI reverts to "paused"
   - Includes track metadata in error reports
 
 ✅ **Loader Component:**
   - Data fetching failures (HTTP errors)
   - JSON parsing errors
-  - Network timeout handling
   - Includes year and URL in error reports
+  - (There is no request timeout; a hung request is not reported)
 
 ### 3. User Experience
 ✅ Error Fallback UI with:
@@ -76,7 +78,7 @@ Complete error tracking and monitoring system using Sentry for your music player
 ✅ **Production Mode:**
   - Errors automatically sent to Sentry
   - Source maps for TypeScript debugging
-  - Session replay on errors
+  - Session replay on errors (text masked, media blocked)
   - Performance monitoring
 
 ### 5. Error Context
@@ -88,8 +90,8 @@ All errors include:
 - Custom context (track info, year, etc.)
 
 ### 6. Source Maps
-✅ Automatic upload during production builds
-✅ Source maps deleted after upload (not deployed)
+✅ Upload during production builds **when `SENTRY_AUTH_TOKEN` is set in the shell** (not just in `.env`; see SENTRY_SETUP.md)
+✅ Source maps deleted after upload (not deployed); without the token they are published publicly
 ✅ Exact TypeScript line numbers in Sentry
 ✅ Configurable via environment variables
 
@@ -127,7 +129,7 @@ Error appears in Sentry dashboard with full context
 | Console logging | ✅ Yes | ✅ Yes |
 | Error Fallback UI | ✅ Yes | ✅ Yes |
 | Stack traces shown | ✅ Yes (in UI) | ❌ No (in Sentry only) |
-| Source maps uploaded | ❌ No | ✅ Yes |
+| Source maps uploaded | ❌ No | ✅ Yes (needs the token in the shell) |
 
 ## What You Need to Do
 
@@ -149,8 +151,9 @@ Error appears in Sentry dashboard with full context
    # Trigger a test error to verify Sentry receives it
    ```
 
-4. **Deploy**:
+4. **Deploy** (load `.env` into the shell first so source maps upload and stay private):
    ```bash
+   set -a; source .env; set +a
    npm run deploy
    ```
 
@@ -183,6 +186,10 @@ Quick test:
 
 ## Maintenance
 
+### Content-Security-Policy
+
+The production build ships a CSP (`cspPlugin` in `vite.config.mts`) that allows only the hosts the site uses. Sentry events go to `*.ingest.sentry.io` and `*.ingest.us.sentry.io`. If you move the Sentry project to another region or change the DSN host, update `connect-src` there; `npm run test:e2e:prod` will fail if reporting is blocked.
+
 ### Regular Tasks
 - Check Sentry dashboard weekly for new issues
 - Set up alert rules to be notified of critical errors
@@ -191,7 +198,8 @@ Quick test:
 ### Updating
 When you update dependencies annually:
 ```bash
-npm install @sentry/react@latest @sentry/vite-plugin@latest --save-dev
+npm install @sentry/react@latest
+npm install --save-dev --save-exact @sentry/vite-plugin@<version>   # check npm audit first
 ```
 
 ## Cost
@@ -222,4 +230,4 @@ For a personal project, this is more than enough!
 
 ---
 
-**Status:** ✅ Implementation Complete - Ready to Configure and Deploy
+**Status:** ✅ Implemented, configured and verified working on the live site (2026)

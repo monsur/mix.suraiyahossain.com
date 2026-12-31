@@ -16,28 +16,33 @@ The biggest development since this README was first written: AI. If you get stuc
    npm install -g npm@latest
    ```
 
-   > **Note:** This project includes `.nvmrc` and `.node-version` files that specify Node.js 24.12.0 LTS. Most version managers (nvm, fnm, asdf) will automatically detect and use this version.
+   > **Note:** `.nvmrc` and `.node-version` pin a Node.js 24 LTS release. Most version managers (nvm, fnm, asdf) pick it up automatically. Stay on an even-numbered (LTS) release; odd-numbered releases such as 25 never become LTS.
 
 2. **Install dependencies**
    ```bash
    npm install
    ```
 
-3. **Start development server**
+3. **Install the Playwright browsers** (needed once per machine, for the E2E tests)
+   ```bash
+   npx playwright install
+   ```
+
+4. **Start development server**
    ```bash
    npm run dev
    ```
 
-4. **Configure error tracking**
+5. **Configure error tracking**
    This project uses [Sentry](https://sentry.io) for error tracking and monitoring. See [docs/SENTRY_SETUP.md](docs/SENTRY_SETUP.md) for complete setup instructions.
 
 
 ## Annual Update Process
 
-When updating dependencies once a year:
+Do this once a year, before adding the new mix. Work on a branch.
 
 ```bash
-# 1. Update Node.js to latest LTS
+# 1. Update Node.js to the latest LTS (even-numbered) release
 nvm ls-remote --lts
 nvm install --lts
 nvm use --lts
@@ -47,17 +52,30 @@ npm install -g npm@latest
 node --version > .nvmrc
 node --version > .node-version
 
-# 3. Clean install with updated packages
-rm -rf node_modules package-lock.json
-npm i -g npm-check-updates
-ncu -u
-npm install
+# 3. See what's outdated and what has known vulnerabilities
+npm outdated
+npm audit
 
-# 4. Test everything works
+# 4. Update packages
+npm update                      # everything within current semver ranges
+npm audit fix                   # non-breaking security fixes
+npm install <pkg>@latest ...    # major upgrades, a few at a time (see notes below)
+
+# 5. Check everything
+npx tsc --noEmit
+npm run lint
 npm run test:run
-npm run dev
-npm run build
+npm run test:e2e                # all browsers + the production-build checks
+npm run build && npm run preview   # click around by hand, check the console
 ```
+
+Notes from past updates:
+
+- **Upgrade majors in small groups** and run the checks between them. Vite and `@vitejs/plugin-react` move together, as do `vitest` and its `@vitest/*` packages.
+- **TypeScript is limited by `typescript-eslint`.** Check its `typescript` peer range before upgrading TypeScript (TypeScript 7 was blocked on this at the end of 2026). Don't force it with `--legacy-peer-deps`; that leaves a broken dependency tree.
+- **`@sentry/vite-plugin` is pinned to an exact version** because newer releases pull in a vulnerable `glob`. Re-check `npm audit` and unpin when a patched release is out.
+- **`npm audit fix --force` is rarely the answer.** Read what it would change first.
+- **After changing dependencies, re-test the production build**, not just dev. The Content-Security-Policy only exists in the build (see [Security](#security)).
 
 ## Adding a new year
 
@@ -70,9 +88,13 @@ npm run build
  * Run `node create_track_names.js {YEAR}` to add an `src` field with the track filename to the json.
  * Rename each MP3 file to those file names
  * Edit MP3 ID3 tags
- * Create a zip of MP3s titled year.zip
- * Upload all that to S3.
- * Update src/Globals.ts to the latest year
+ * Create a zip of the MP3s named `{mixTitle}.zip`, where `mixTitle` is the value in data.json (e.g. `TwentyTwentyFive.zip`)
+ * Upload to S3 (bucket `mix.suraiyahossain.com`): tracks go in `{YEAR}/tracks/`, the zip goes in `{YEAR}/`
+ * Update `MAX_YEAR` in src/Globals.ts to the new year
+ * Run `npm run lint && npm run test:run && npm run test:e2e`
+ * Check it with `npm run build && npm run preview`: play a track, try the download link, look for errors in the browser console
+ * Deploy (see [Build & Deploy](#build--deploy))
+ * Snapshot the deployed site to an archive branch named after the year, e.g. `git push origin HEAD:refs/heads/2026`
 
 ## Available Scripts
 
@@ -90,21 +112,31 @@ Open [http://localhost:5173](http://localhost:5173) to view it in the browser. T
 
 **Why it's fast:** Vite uses native ES modules in development - no bundling required!
 
+### Code quality
+
+#### `npm run lint`
+
+Runs ESLint (flat config in `eslint.config.mjs`) over the whole project.
+
+#### `npx tsc --noEmit`
+
+Type-checks without building. `npm run build` also runs this first.
+
 ### Testing
 
 #### `npm test`
 
-Runs the test suite in watch mode. Tests will automatically re-run when you make changes.
+Runs the unit/integration test suite in watch mode. Tests re-run when you make changes.
 
 ```bash
 npm test
 ```
 
-This project uses [Vitest](https://vitest.dev/) with React Testing Library for comprehensive test coverage.
+This project uses [Vitest](https://vitest.dev/) with React Testing Library.
 
 #### `npm run test:run`
 
-Runs all tests once (useful for CI/CD).
+Runs all unit/integration tests once.
 
 ```bash
 npm run test:run
@@ -112,82 +144,62 @@ npm run test:run
 
 #### `npm run test:coverage`
 
-Generates a detailed code coverage report.
+Generates a code coverage report (terminal summary plus HTML in `coverage/`).
 
 ```bash
 npm run test:coverage
 ```
 
-Coverage reports are generated in the `coverage/` directory and displayed in the terminal.
-
 #### `npm run test:ui`
 
 Opens the Vitest UI for interactive test exploration and debugging.
 
-```bash
-npm run test:ui
-```
+**Unit/integration coverage:** about 210 tests in 17 files, roughly 99% of statements. They cover:
+- Utilities (UrlHelper, Loader including its error paths, Logger)
+- Every UI component
+- The Player's audio behavior: auto-advance, playlist wrap-around, play/pause staying in sync with the audio element, error reporting, and re-render safety
+- Root's next-track preloading timer
+- Error fallback screens
+- Mock implementations of the Audio API, Router, Sentry and fetch
 
-**Test Coverage:** The project maintains 93%+ overall test coverage including:
-- Unit tests for utilities (UrlHelper, Loader, routing logic)
-- Component tests for all UI components
-- Integration tests for the Root component
-- Mock implementations for Audio API, Router, and external dependencies
-
-See [docs/testing_plan.md](docs/testing_plan.md) for detailed testing documentation.
+See [docs/testing_plan.md](docs/testing_plan.md) for the testing strategy and conventions.
 
 #### E2E Testing
 
-The project includes comprehensive End-to-End tests using [Playwright](https://playwright.dev/) that run in real browsers.
+[Playwright](https://playwright.dev/) tests run the real app in real browsers: Chromium, Firefox, WebKit, and mobile Chrome/Safari emulation. Run `npx playwright install` once first.
 
 ##### `npm run test:e2e`
 
-Runs E2E tests in all configured browsers (Chromium, Firefox, WebKit) in headless mode.
+Runs everything (about 160 tests, roughly 30 seconds). It starts its own servers: the dev server on port 5173 and a freshly built production preview on port 4173. Stop any `npm run dev` / `npm run preview` you have running first.
 
 ```bash
 npm run test:e2e
 ```
 
-##### `npm run test:e2e:ui`
+##### `npm run test:e2e:prod`
 
-Opens Playwright's interactive UI for running and debugging tests.
+Runs only the checks against the production build: the Content-Security-Policy, self-hosted fonts, and Sentry reporting.
 
-```bash
-npm run test:e2e:ui
-```
+##### `npm run test:e2e:ui` / `test:e2e:headed` / `test:e2e:debug`
 
-##### `npm run test:e2e:headed`
-
-Runs tests with visible browsers (useful for watching test execution).
-
-```bash
-npm run test:e2e:headed
-```
-
-##### `npm run test:e2e:debug`
-
-Opens tests in debug mode with step-by-step execution.
-
-```bash
-npm run test:e2e:debug
-```
+Interactive UI, visible browsers, and step-through debugging.
 
 ##### `npm run test:e2e:report`
 
-Opens the HTML test report showing results, screenshots, and traces.
+Opens the HTML report from the last run (screenshots and traces for failures). The report is written to `playwright-report/` after every run but never opens by itself.
 
 ```bash
-npm run test:e2e:report
+npx playwright test player-sync --project=chromium   # one spec, one browser
 ```
 
-**E2E Test Coverage:** 18 tests covering:
-- Full user workflows (play, pause, navigate tracks)
-- Cross-browser compatibility (Chromium, Firefox, WebKit)
-- Mobile responsiveness (Pixel 5, iPhone 12)
-- Real network requests and Audio API interactions
-- Performance and accessibility checks
+**E2E coverage:**
+- Page structure, album art, navigation, links, responsive layout and routing
+- Playback: play/pause, next/prev, auto-advance (both a synthetic `ended` event and a track genuinely finishing), wrap-around at the end of the playlist
+- The play/pause button staying in sync with the audio when it is paused or resumed from outside the page
+- Failure handling: audio that fails to load, missing or malformed year data, and recovery with "Try Again"
+- Production build: CSP present and strict, no CSP violations while playing audio, self-hosted fonts, and uncaught errors reaching Sentry
 
-See [docs/e2e-testing.md](docs/e2e-testing.md) for complete E2E testing documentation.
+S3 audio is replaced with a tiny local mp3 in the tests, so they are fast and work offline. See [docs/e2e-testing.md](docs/e2e-testing.md) for details.
 
 ### Build & Deploy
 
@@ -225,34 +237,57 @@ npm run deploy
 
 This runs `npm run build` then pushes the `build` folder to the `gh-pages` branch.
 
+> **Source maps and Sentry:** the build only uploads source maps to Sentry (and deletes them from `build/`) when `SENTRY_AUTH_TOKEN` is set in your shell. Vite does **not** read `.env` for `vite.config.mts`, so a plain `npm run deploy` skips the upload and publishes the `.map` file publicly. To upload and keep them private:
+>
+> ```bash
+> set -a; source .env; set +a
+> npm run deploy
+> ```
+
+## Security
+
+- **Content-Security-Policy.** `vite.config.mts` (`cspPlugin`) injects a CSP `<meta>` tag into the **production build only**; the dev server doesn't have one, because React Fast Refresh needs inline scripts. Inline scripts such as the Google Analytics bootstrap are allowed by hash, so there is no `'unsafe-inline'` for scripts. **If you add a new third-party host** (analytics, fonts, CDN, a different S3 region or bucket URL, a different Sentry region), add it to the matching directive in `cspPlugin`, then run `npm run test:e2e:prod`; the "no CSP violations" test will fail if something is still blocked.
+- **Fonts are self-hosted** via `@fontsource` packages (no Google Fonts requests).
+- **Sentry Session Replay masks all text and blocks media**, so recordings don't capture page content.
+- **Secrets** live in `.env`, which is gitignored. `VITE_`-prefixed variables are embedded in the public bundle by design (the Sentry DSN is public); `SENTRY_AUTH_TOKEN` must never get a `VITE_` prefix.
+- **Dependencies:** run `npm audit` as part of the annual update.
+
 ## Tech Stack
 
 ### Core
 - **React 19** - UI framework
-- **TypeScript 5** - Type safety
-- **Vite 7** - Build tool and dev server
+- **TypeScript 6** - Type safety
+- **Vite 8** - Build tool and dev server
 - **React Router 7** - Hash-based routing
+- **Sentry 11** - Error tracking and session replay
 - **vite-plugin-svgr** - SVG as React components
 
 ### Testing
-- **Vitest 4** - Fast unit test runner (compatible with Vite)
+- **Vitest 5** - Unit test runner (compatible with Vite)
 - **React Testing Library** - Component testing utilities
 - **jsdom** - DOM environment for testing
 - **@vitest/coverage-v8** - Code coverage reporting
-- **Playwright 1.57** - E2E testing framework with real browsers
+- **Playwright 1.66** - E2E testing framework with real browsers
 
 ## Configuration Files
 
-- `vite.config.mts` - Vite build configuration
-- `vitest.config.ts` - Vitest test configuration
-- `playwright.config.ts` - Playwright E2E test configuration
+- `vite.config.mts` - Vite build configuration, Sentry source maps, and the production CSP
+- `vitest.config.mts` - Vitest test configuration
+- `playwright.config.ts` - Playwright E2E configuration (dev + production-build projects)
 - `tsconfig.json` - TypeScript configuration for source code
 - `tsconfig.node.json` - TypeScript configuration for Vite config
-- `.eslintrc.cjs` - ESLint rules
+- `eslint.config.mjs` - ESLint rules (flat config)
 - `index.html` - Entry point (Vite uses this directly)
+- `.env` / `.env.example` - Sentry settings (`.env` is gitignored)
 - `.nvmrc` - Node.js version for nvm
 - `.node-version` - Node.js version for other version managers (fnm, asdf, etc.)
-- `docs/testing_plan.md` - Comprehensive testing documentation and strategy
+- `docs/testing_plan.md` - Testing strategy and conventions
 - `docs/e2e-testing.md` - E2E testing guide with Playwright
 - `docs/SENTRY_SETUP.md` - Sentry error tracking setup guide
 - `docs/SENTRY_IMPLEMENTATION_SUMMARY.md` - Technical implementation details
+
+## Branches
+
+- `main` - the live site's source
+- `gh-pages` - the deployed build (written by `npm run deploy`; never edit by hand)
+- `2020`, `2021`, ... - archive snapshots of the site at the end of each year

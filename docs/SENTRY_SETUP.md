@@ -10,8 +10,8 @@ This project uses [Sentry](https://sentry.io) for error tracking and monitoring.
 ✅ **Enhanced Loader Error Handling** - Data fetching errors
 ✅ **Logger Integration** - Logs errors to console, Google Analytics, and Sentry
 ✅ **Error Fallback UI** - User-friendly error screen
-✅ **Source Maps** - Automatic upload for production debugging
-✅ **Session Replay** - Records sessions when errors occur
+✅ **Source Maps** - Uploaded to Sentry for readable production stack traces (see [Source Map Upload](#source-map-upload-optional) for how to trigger it)
+✅ **Session Replay** - Records sessions when errors occur (all text is masked and all media blocked, so recordings don't capture page content)
 
 ## Setup Instructions
 
@@ -52,7 +52,7 @@ SENTRY_ORG=your-organization-slug
 SENTRY_PROJECT=your-project-slug
 ```
 
-**Note:** Source map upload is optional for initial testing. You can add it later when deploying to production.
+**Note:** Source map upload is optional for initial testing. You can add it later when deploying to production. `VITE_SENTRY_DSN` is read by Vite from `.env` automatically, but `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are read from your **shell environment**, not from `.env` (see below).
 
 ### 4. Test Locally (2 minutes)
 
@@ -81,41 +81,43 @@ Now errors **will be sent to Sentry**. Try triggering a test error (see testing 
 
 ### Method 1: Test Button (Easiest)
 
-Add a test button temporarily to [src/App.tsx](src/App.tsx):
+`src/ErrorTestHelper.tsx` is a ready-made panel of buttons that trigger each kind of error. It isn't wired in by default. Add it temporarily to [src/App.tsx](src/App.tsx) or `Root.tsx`:
 
 ```tsx
-// Add inside your App component's return statement
-<button onClick={() => {
-  throw new Error("Test error from App component");
-}}>
-  Trigger Test Error
-</button>
+import { ErrorTestHelper } from "./ErrorTestHelper";
+
+// Inside the component's return:
+<ErrorTestHelper />
 ```
 
-Click the button and check:
-1. Error fallback UI appears
-2. Error appears in Sentry dashboard (in production build only)
+Click a button and check:
+1. The error fallback UI appears (for render errors)
+2. The error appears in the Sentry dashboard (production build only; development drops events)
+
+Remove it again before deploying. (`import.meta.env.DEV && <ErrorTestHelper />` would show it only in dev, where nothing is sent to Sentry.)
 
 ### Method 2: Console Test
 
-Open browser console and run:
+Open the browser console on the **production build or live site** and run this. Typing `throw ...` directly in the console doesn't reach Sentry's global handler, so throw from a timer instead:
 
 ```javascript
-// Test uncaught error
-throw new Error("Test error from console");
+// Uncaught error
+setTimeout(() => { throw new Error("Sentry test " + new Date().toISOString()) }, 0)
 
-// Test unhandled promise rejection
-Promise.reject(new Error("Test promise rejection"));
+// Unhandled promise rejection
+Promise.reject(new Error("Test promise rejection"))
 ```
+
+Then open the **Network** tab and filter for `sentry`: you should see a `POST` to `...ingest.us.sentry.io/api/.../envelope/` with status 200. If it's blocked, the console shows a "Content Security Policy" error (see Troubleshooting). The issue appears under **Issues** in Sentry within about a minute.
 
 ### Method 3: Simulate Real Errors
 
 **Audio Playback Error:**
-- Modify a track URL in [public/years/2025.json](public/years/2025.json) to an invalid URL
+- Modify a track `src` in [public/years/2025/data.json](public/years/2025/data.json) to a file that doesn't exist
 - Try playing that track
 
 **Data Loading Error:**
-- Rename a year file (e.g., `2025.json` → `2025-backup.json`)
+- Rename a year's data file (e.g., `public/years/2025/data.json` → `data-backup.json`)
 - Try loading that year
 - The Loader will catch and report the error to Sentry
 
@@ -178,19 +180,24 @@ Source maps allow Sentry to show you the exact line in your **TypeScript** code 
    - Scopes: Select `project:releases` and `org:read`
    - Copy the token
 
-2. Add to your `.env` file:
+2. Add to your `.env` file (this file is gitignored):
    ```bash
    SENTRY_AUTH_TOKEN=sntrys_your_token_here
    SENTRY_ORG=your-org-slug  # Find in Sentry URL
    SENTRY_PROJECT=your-project-slug
    ```
 
-3. Build for production:
+3. **Load `.env` into your shell, then build or deploy:**
    ```bash
-   npm run build
+   set -a; source .env; set +a
+   npm run deploy      # or: npm run build
    ```
 
-Source maps will be automatically uploaded to Sentry during the build process, then deleted from the build folder (so they're not deployed to users).
+   > **Important:** Vite reads `VITE_*` variables from `.env` for the app, but `vite.config.mts` only sees variables in the shell environment. Without step 3, the Sentry plugin is skipped silently: no upload happens, Sentry stack traces stay minified, **and the `.map` file is published to the public site**.
+
+When the token is present, source maps are uploaded to Sentry during the build and then deleted from the `build/` folder, so they are not deployed to users.
+
+To check a deploy: `ls build/assets/*.map` should find nothing after a build with the token loaded.
 
 ## Alerts and Notifications
 
@@ -233,14 +240,17 @@ To temporarily disable Sentry:
 
 ### "Errors not appearing in Sentry"
 
-1. Check you're running a **production build** (`npm run build && npm run preview`)
-2. Verify `VITE_SENTRY_DSN` is set in `.env`
-3. Check browser console for Sentry initialization messages
+1. Check you're running a **production build** (`npm run build && npm run preview`). Development mode drops events on purpose.
+2. Verify `VITE_SENTRY_DSN` is set in `.env` **at build time**. It's baked into the bundle when you build, so rebuild after changing it.
+3. Open the browser console and Network tab. A "Content Security Policy ... violates ... connect-src" error means the CSP blocks your Sentry host. The CSP in `vite.config.mts` (`cspPlugin`) allows `*.ingest.sentry.io` and `*.ingest.us.sentry.io`; if your DSN uses another region (for example `ingest.de.sentry.io`), add it there.
 4. Verify you're looking at the correct project in Sentry dashboard
+5. Check your plan's quota in Sentry (events over the limit are dropped)
+
+The Playwright test `reports uncaught errors to Sentry` (`npm run test:e2e:prod`) automates the check in step 3. It runs only when a DSN is configured.
 
 ### "Source maps not working"
 
-1. Verify `SENTRY_AUTH_TOKEN` is set correctly
+1. Verify `SENTRY_AUTH_TOKEN` is set **in your shell** (`echo ${SENTRY_AUTH_TOKEN:+set}`), not just in `.env`. See [Source Map Upload](#source-map-upload-optional).
 2. Check build output for source map upload confirmation
 3. Ensure your Sentry token has `project:releases` scope
 4. Check Sentry project settings → Source Maps
@@ -248,7 +258,7 @@ To temporarily disable Sentry:
 ### "Too many errors being reported"
 
 1. Review **beforeSend** hook in [src/index.tsx](src/index.tsx) to filter errors
-2. Adjust sample rates (currently 10% for performance, 100% for errors)
+2. Adjust sample rates in [src/index.tsx](src/index.tsx) (currently 10% of sessions for performance and replay in production, 100% of sessions with errors for replay)
 3. Set up better alert rules to reduce notifications
 
 ## Additional Resources

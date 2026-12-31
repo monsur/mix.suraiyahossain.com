@@ -36,18 +36,33 @@ E2E tests in this project verify:
 
 ```
 e2e/
-└── music-player.spec.ts    # Main E2E test suite
+├── helpers.ts              # Shared helpers (audio stubbing, media-event helpers)
+├── music-player.spec.ts    # Page structure, navigation, layout, routing, basic perf/a11y
+├── playback.spec.ts        # Auto-advance, wrap-around, audio/data failure handling
+├── player-sync.spec.ts     # Play/pause UI staying in sync with real audio (plays real audio)
+└── production.spec.ts      # Production build only: CSP, fonts, Sentry (see below)
 ```
+
+`music-player`, `playback` and `player-sync` run against the **dev server** in all five browser
+projects. `production.spec.ts` runs only in the `production` project (Chromium) against a fresh
+`vite build` served by `vite preview`, because the Content-Security-Policy only exists in the build.
 
 ## Running E2E Tests
 
 ### Prerequisites
 
-Make sure you have installed Playwright browsers:
+Install the Playwright browsers once per machine (Chromium, Firefox and WebKit are all used):
 
 ```bash
 npx playwright install
 ```
+
+If a whole browser's tests fail with "Executable doesn't exist ... run `npx playwright install`",
+that browser simply isn't installed.
+
+Stop any `npm run dev` or `npm run preview` you have running first. `npm run test:e2e` starts its own
+servers on ports **5173** (dev) and **4173** (production preview). It reuses a dev server that's already
+on 5173, but it never reuses 4173, so the production checks can't run against a stale build.
 
 ### Basic Commands
 
@@ -56,7 +71,16 @@ npx playwright install
 npm run test:e2e
 ```
 
-This runs tests in all configured browsers (Chromium, Firefox, WebKit) in headless mode.
+This runs every project in headless mode: the five browser projects plus the production-build checks
+(about 160 tests, roughly 30 seconds).
+
+#### Run only the production-build checks
+```bash
+npm run test:e2e:prod
+```
+
+This builds the app, serves it with `vite preview`, and verifies the CSP, self-hosted fonts and Sentry
+reporting.
 
 #### Run with visible browser (headed mode)
 ```bash
@@ -88,17 +112,18 @@ Opens tests in debug mode with Playwright Inspector for step-by-step debugging.
 npm run test:e2e:report
 ```
 
-Opens the HTML test report showing:
+Opens the HTML test report from the last run. The report is written to `playwright-report/` after every
+run, but it never opens (or blocks the terminal) on its own. It shows:
 - Test results
 - Screenshots of failures
 - Execution traces
-- Performance metrics
 
 ### Running Specific Tests
 
 #### Run a specific test file
 ```bash
 npx playwright test e2e/music-player.spec.ts
+npx playwright test player-sync --project=chromium
 ```
 
 #### Run a specific browser
@@ -114,6 +139,12 @@ npx playwright test --project="Mobile Chrome"
 npx playwright test --project="Mobile Safari"
 ```
 
+#### Hunt for flaky tests
+```bash
+npx playwright test playback player-sync --repeat-each=10 --workers=8
+```
+Run it while the machine is busy; timing races show up under load.
+
 #### Run a specific test by name
 ```bash
 npx playwright test -g "should load the homepage"
@@ -126,34 +157,41 @@ Configuration is in `playwright.config.ts`:
 ### Key Settings
 
 - **testDir**: `./e2e` - Location of test files
-- **baseURL**: `http://localhost:5173` - Dev server URL
+- **baseURL**: `http://localhost:5173` (dev server); the `production` project uses `http://localhost:4173`
 - **retries**: 2 on CI, 0 locally
 - **workers**: 1 on CI (serial), parallel locally
+- **reporter**: console list plus an HTML report that never auto-opens
 - **timeout**: Default 30 seconds per test
-- **webServer**: Automatically starts dev server before tests
+- **webServer**: starts the dev server (reused if running) and a freshly built `vite preview` (never reused)
 
-### Browsers Configured
+### Projects
 
-1. **Desktop**
-   - Chromium (Chrome, Edge, Brave)
-   - Firefox
-   - WebKit (Safari)
+1. **Desktop** (dev server)
+   - `chromium` (Chrome, Edge, Brave)
+   - `firefox`
+   - `webkit` (Safari)
 
-2. **Mobile**
-   - Mobile Chrome (Pixel 5)
-   - Mobile Safari (iPhone 12)
+2. **Mobile** (dev server)
+   - `Mobile Chrome` (Pixel 5)
+   - `Mobile Safari` (iPhone 12)
+
+3. **`production`** (production build, Chromium only; runs only `production.spec.ts`)
 
 ## Writing E2E Tests
 
 ### Best Practices
 
-1. **Use Data Attributes for Selectors**
+1. **Use Stable Selectors**
    ```typescript
-   // Good: Stable, semantic
-   await page.locator('[data-testid="play-button"]').click()
+   // This app has no data-testid attributes; its component class names are the stable hooks
+   page.locator('.Player')            page.locator('.TrackInfo .TrackInfoTitle')
+   page.locator('.Navigation a')      page.locator('.Player .playPause')
 
-   // Avoid: Fragile, implementation-dependent
-   await page.locator('.btn-primary.play').click()
+   // Prefer roles and text where possible
+   page.getByRole('button', { name: 'Try Again' })
+
+   // Avoid: positional or incidental selectors (the prev/next buttons are
+   // currently found by index: svg.nth(0) / svg.nth(2))
    ```
 
 2. **Wait for Elements**
@@ -181,6 +219,29 @@ Configuration is in `playwright.config.ts`:
      await page.goto('/')
    })
    ```
+
+### Techniques used in this repo
+
+These helpers live in `e2e/helpers.ts`:
+
+- **`stubAudio(page)`** serves `public/testtrack.mp3` for any S3 `.mp3` request, so tests play real audio
+  quickly and offline. **`failAudio(page)`** returns 404s instead. **`stubAnalytics(page)`** keeps Google
+  Analytics from calling out.
+- **`trackAudioElements(page)`** records every `new Audio()` the app creates on `window.__audios`
+  (the Player's element is the one with an `onended` handler; the other is the silent preloader).
+  Tests use it to read real playback state (`paused`, `currentTime`) or to fire media events.
+- **`fireOnPlayerAudio(page, 'ended' | 'error')`** dispatches a media event without waiting for real
+  playback. Check anything that must happen *synchronously* inside the event in the same
+  `page.evaluate`, before React re-renders.
+- **`waitUntilPlaying(page)`** resolves once audio is genuinely advancing. If a headless browser can't
+  decode the test mp3, the player-sync tests skip rather than fail.
+- **`logSrcAssignments(page)`** records every `audio.src` assignment (reassigning the same `src`
+  restarts the load), so tests can assert a track isn't loaded twice.
+- To tell the play icon from the pause icon, compare the `.playPause` element's `innerHTML` before and after.
+
+Avoid fixed sleeps. Prefer `expect(...)` and `expect.poll(...)`, which retry. Several bugs here were
+timing races that only showed up under load, so check new tests with `--repeat-each` while the machine
+is busy.
 
 ### Example Test
 
@@ -254,6 +315,9 @@ console.log('Element text:', await element.textContent())
 ```
 
 ## CI/CD Integration
+
+There is no CI workflow in this repository at the moment; all tests are run locally. If you add one,
+this is a starting point:
 
 ### GitHub Actions Example
 
@@ -347,7 +411,7 @@ E2E tests are slower than unit/integration tests:
 
 ### Keeping Tests Stable
 
-1. **Use stable selectors** (data-testid, ARIA labels)
+1. **Use stable selectors** (component class names, roles, visible text)
 2. **Avoid timing dependencies** (use waitFor instead of sleep)
 3. **Keep tests independent** (each test can run alone)
 4. **Update regularly** with UI changes
@@ -373,19 +437,20 @@ When the UI changes:
 
 ## Test Coverage
 
-Current E2E test coverage includes:
+Current E2E coverage:
 
-- ✅ Homepage loading
-- ✅ Component visibility
-- ✅ Album art display
-- ✅ Track navigation (prev/next)
-- ✅ Year navigation
-- ✅ Mobile responsiveness
-- ✅ Album art flip on mobile
-- ✅ Desktop vs mobile layouts
-- ✅ Page performance
-- ✅ Accessibility basics
+- ✅ Homepage loading and component visibility
+- ✅ Album art display, desktop vs mobile layouts, flip on mobile
+- ✅ Track navigation (prev/next) and year navigation
 - ✅ Hash-based routing
+- ✅ Auto-advance when a track ends (synthetic event and a track genuinely finishing)
+- ✅ Wrap-around and stop after the last track
+- ✅ Play/pause icon staying in sync when audio is paused/resumed from outside the UI
+- ✅ Playback continuing across re-renders (clicking the current year link) and track skips
+- ✅ Audio load failure, missing year data, and malformed data, with "Try Again" recovery
+- ✅ Production build: strict CSP, no CSP violations during playback, self-hosted fonts, inline-script allow-list
+- ✅ Production build: uncaught errors reach Sentry (skipped when no `VITE_SENTRY_DSN` is configured)
+- ✅ Page performance and basic accessibility
 - ✅ Error-free console
 
-**Total E2E Tests**: 18 tests across 5 browsers = 90 test executions per run
+**Total E2E tests**: 31 specs run in each of 5 browser projects (155) plus 5 production-build checks = **160 test executions per run**
