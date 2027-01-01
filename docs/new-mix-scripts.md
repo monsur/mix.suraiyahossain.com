@@ -18,10 +18,10 @@ location).
 
 ## Inputs
 
-Everything goes in `~/mixes/{YEAR}/`:
+Everything goes in `~/Downloads/{YEAR}/`:
 
 ```
-~/mixes/2026/
+~/Downloads/2026/
   front.png        or front.jpg
   back.png         or back.jpg
   mp3s/            one MP3 per track, any filenames
@@ -69,7 +69,7 @@ you upload, and runs `verify`. It is safe to stop and run again.
 | `zip` | `output/tracks/` | `output/{mixTitle}.zip` |
 | `verify` | `output/`, S3 | `MAX_YEAR` in `src/Globals.ts` |
 
-`output/` is inside `~/mixes/{YEAR}/`. `tag` deletes and rebuilds
+`output/` is inside `~/Downloads/{YEAR}/`. `tag` deletes and rebuilds
 `output/tracks/`, and `zip` replaces the zip.
 
 ### Filenames
@@ -125,7 +125,7 @@ The scripts never upload, commit or deploy.
 
 | Message | What to do |
 |---|---|
-| `Missing .../data.json` | Copy the template into `~/mixes/{YEAR}/` |
+| `Missing .../data.json` | Copy the template into `~/Downloads/{YEAR}/` |
 | `Both front.png and front.jpg are in ...` | Delete the one you don't want |
 | `... is 900x900. It needs to be at least 1200px.` | Export a larger cover |
 | `data.json has 15 tracks but mp3s/ has 14 MP3s` | Add or remove files, or fix the track list |

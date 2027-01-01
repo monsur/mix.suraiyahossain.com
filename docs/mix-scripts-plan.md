@@ -13,7 +13,7 @@ site and S3 need. It applies to new mixes only. Past years are not touched.
 Everything goes in one folder.
 
 ```
-~/mixes/2026/                  outside the repo
+~/Downloads/2026/                  outside the repo
   front.png                    front cover (or front.jpg)
   back.png                     back cover (or back.jpg)
   mp3s/                        all the songs, any filenames
@@ -45,7 +45,7 @@ shorten a filename by hand, add your own `src` to that track.
 ## What the scripts produce
 
 ```
-~/mixes/2026/output/           safe to delete, rebuilt on each run
+~/Downloads/2026/output/           safe to delete, rebuilt on each run
   tracks/                      upload to S3: 2026/tracks/
     01-Artist-Title.mp3
     ...
@@ -82,7 +82,7 @@ npm run mix -- 2026              all steps, in order
 npm run mix -- 2026 art          one step: art, names, tag, zip or verify
 ```
 
-`--dir <path>` overrides `~/mixes/2026`.
+`--dir <path>` overrides `~/Downloads/2026`.
 
 The full run checks the inputs first and stops with a clear message if anything
 is missing. It pauses for you twice: to confirm the track matches, and while you

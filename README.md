@@ -85,7 +85,7 @@ Update Node and dependencies first (see above).
 
 ### What you provide
 
-Put these in `~/mixes/{YEAR}/`:
+Put these in `~/Downloads/{YEAR}/`:
 
 | File | Notes |
 |---|---|
@@ -106,13 +106,13 @@ This resizes the covers, names and tags the MP3s (it shows which file it matched
 to which track and waits for your OK), builds the zip, then pauses while you
 upload to the S3 bucket `mix.suraiyahossain.com`:
 
-- `~/mixes/{YEAR}/output/tracks/` to `{YEAR}/tracks/`
-- `~/mixes/{YEAR}/output/{mixTitle}.zip` to `{YEAR}/`
+- `~/Downloads/{YEAR}/output/tracks/` to `{YEAR}/tracks/`
+- `~/Downloads/{YEAR}/output/{mixTitle}.zip` to `{YEAR}/`
 
 Finally it checks every file is on S3 and sets `MAX_YEAR` in `src/Globals.ts`.
 
 Single steps can be run with `npm run mix -- {YEAR} art` (or `names`, `tag`,
-`zip`, `verify`). Edit only your `data.json` in `~/mixes/{YEAR}/`: the copy in
+`zip`, `verify`). Edit only your `data.json` in `~/Downloads/{YEAR}/`: the copy in
 `public/years/{YEAR}/` is overwritten by every step.
 
 ### Publish

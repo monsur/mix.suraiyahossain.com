@@ -32,7 +32,7 @@ async function main() {
     throw new Error(USAGE)
   }
   const year = Number(yearText)
-  const mix = { year, dir: path.resolve(values.dir ?? path.join(os.homedir(), 'mixes', yearText)) }
+  const mix = { year, dir: path.resolve(values.dir ?? path.join(os.homedir(), 'Downloads', yearText)) }
 
   if (step) {
     await steps[step](mix, ask)

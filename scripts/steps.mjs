@@ -1,4 +1,4 @@
-// The steps that turn the inputs in ~/mixes/<year> into a new mix.
+// The steps that turn the inputs in ~/Downloads/<year> into a new mix.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
