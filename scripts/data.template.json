@@ -1,0 +1,11 @@
+{
+ "year": 2026,
+ "mixTitle": "TwentyTwentySix",
+ "backgroundColor": "#000000",
+ "textColor": "#ffffff",
+ "spotify": "https://open.spotify.com/playlist/...",
+ "tracks": [
+  { "title": "First Song", "artist": "First Artist" },
+  { "title": "Second Song", "artist": "Second Artist" }
+ ]
+}

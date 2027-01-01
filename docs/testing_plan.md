@@ -90,9 +90,9 @@ npx tsc --noEmit
 ## Known Gaps / Backlog
 
 - **Data validation tests**: no automated check that every `public/years/*/data.json` has the required fields (`year`, `mixTitle`, `backgroundColor`, `textColor`, `spotify`, `tracks[].title/artist/src`), valid colors and URLs, and that `front.jpg`/`back.jpg` exist. Worth adding, because a typo in next year's data only shows up at runtime. Also check that `Globals.MIN_YEAR`/`MAX_YEAR` match the folders in `public/years`.
-- **`create_track_names.js`**: untested helper script (`scrubString`, `getTrackNo`, `processMix`).
+- **New-mix scripts**: only the filename and matching rules (`scripts/names.mjs`) are tested. Resizing, tagging, zipping and `verify` are checked by running `npm run mix` (see [new-mix-scripts.md](new-mix-scripts.md)).
 - **Real-device audio**: no automated check of background/locked-screen auto-advance on iOS or Android. Test by hand after changing `Player.tsx`.
-- **Accessibility**: only basic checks (image alt text). No keyboard-navigation, focus or contrast tests. The play/pause/next/prev controls are SVGs with click handlers, not buttons.
+- **Accessibility**: only basic checks (image alt text). No keyboard-navigation, focus or contrast tests.
 - **Visual regression**: none.
 - **CI**: none. See the GitHub Actions example in [e2e-testing.md](e2e-testing.md) if you want one.
 - **Known minor races** not yet fixed or tested: a track skipped if Next is clicked in the instant a track ends, duplicate in-flight loads of the same year in `Loader`, and no fetch timeout.

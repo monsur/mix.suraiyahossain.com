@@ -81,28 +81,53 @@ Notes from past updates:
 
 ## Adding a new year
 
- * Update node and deps (see above)
- * Create a new folder with the year under public/years
- * Add front.jpg and back.jpg album art into the new folder. Size: 1500 x 1500
- * Minify album art using https://tinypng.com/
- * Create a new data.json file into the new folder.
- * Use AI to extract track names from back.jpg into the correct json format.
- * Run `node create_track_names.js {YEAR}` to add an `src` field with the track filename to the json.
- * Rename each MP3 file to those file names
- * Make a small thumbnail of the front cover to embed in the MP3s (`sips` is built into macOS). It is saved to the Desktop so it isn't deployed with the site:
-   ```bash
-   sips -Z 600 -s formatOptions 80 public/years/{YEAR}/front.jpg --out ~/Desktop/thumbnail-{YEAR}.jpg
-   ```
- * Edit MP3 ID3 tags. For the artwork, use the thumbnail, not the full-size `front.jpg`, and replace any art already embedded. Embedded art has to download before the music can play (2025's was 1.1 MB per track).
- * Create a zip of the MP3s named `{mixTitle}.zip`, where `mixTitle` is the value in data.json (e.g. `TwentyTwentyFive.zip`)
- * Upload to S3 (bucket `mix.suraiyahossain.com`): tracks go in `{YEAR}/tracks/`, the zip goes in `{YEAR}/`
- * Update `MAX_YEAR` in src/Globals.ts to the new year
+Update Node and dependencies first (see above).
+
+### What you provide
+
+Put these in `~/mixes/{YEAR}/`:
+
+| File | Notes |
+|---|---|
+| `front.png` / `back.png` | Square, sRGB, 1500px or larger, exported from Photoshop (at least 1200px; maximum-quality `.jpg` also works) |
+| `mp3s/` | All the songs, any filenames. Never modified |
+| `data.json` | Copy [scripts/data.template.json](scripts/data.template.json) and fill it in. Tracks go in mix order. AI is good at reading them off the back cover |
+
+Needs `ffmpeg` and `mozjpeg` (`brew install ffmpeg mozjpeg`), on a Mac.
+Full details and troubleshooting: [docs/new-mix-scripts.md](docs/new-mix-scripts.md).
+
+### Run it
+
+```bash
+npm run mix -- {YEAR}
+```
+
+This resizes the covers, names and tags the MP3s (it shows which file it matched
+to which track and waits for your OK), builds the zip, then pauses while you
+upload to the S3 bucket `mix.suraiyahossain.com`:
+
+- `~/mixes/{YEAR}/output/tracks/` to `{YEAR}/tracks/`
+- `~/mixes/{YEAR}/output/{mixTitle}.zip` to `{YEAR}/`
+
+Finally it checks every file is on S3 and sets `MAX_YEAR` in `src/Globals.ts`.
+
+Single steps can be run with `npm run mix -- {YEAR} art` (or `names`, `tag`,
+`zip`, `verify`). Edit only your `data.json` in `~/mixes/{YEAR}/`: the copy in
+`public/years/{YEAR}/` is overwritten by every step.
+
+### Publish
+
  * Run `npm run lint && npm run test:run && npm run test:e2e`
  * Check it with `npm run build && npm run preview`: play a track, try the download link, look for errors in the browser console
+ * Commit `public/years/{YEAR}/` and `src/Globals.ts`
  * Deploy (see [Build & Deploy](#build--deploy))
  * Snapshot the deployed site to an archive branch named after the year, e.g. `git push origin HEAD:refs/heads/2026`
 
 ## Available Scripts
+
+#### `npm run mix -- {YEAR}`
+
+Prepares a new mix: art, MP3 names and tags, zip and upload checks. See [docs/new-mix-scripts.md](docs/new-mix-scripts.md).
 
 ### Development
 
@@ -287,6 +312,7 @@ This runs `npm run build` then pushes the `build` folder to the `gh-pages` branc
 - `.env` / `.env.example` - Sentry settings (`.env` is gitignored)
 - `.nvmrc` - Node.js version for nvm
 - `.node-version` - Node.js version for other version managers (fnm, asdf, etc.)
+- `docs/new-mix-scripts.md` - How to use the new mix scripts
 - `docs/testing_plan.md` - Testing strategy and conventions
 - `docs/e2e-testing.md` - E2E testing guide with Playwright
 - `docs/SENTRY_SETUP.md` - Sentry error tracking setup guide

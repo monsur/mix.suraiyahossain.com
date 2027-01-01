@@ -12,6 +12,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "mix": "node scripts/mix.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
