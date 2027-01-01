@@ -52,6 +52,22 @@ test.describe('Player stays in sync with the audio element', () => {
     expect(await playPause(page).innerHTML()).toBe(playingIcon)
   })
 
+  test('preloads the next track even while paused', async ({ page }) => {
+    test.setTimeout(60000)
+    const requested: string[] = []
+    page.on('request', (r) => requested.push(r.url()))
+    const wasRequested = (trackNo: string) => () =>
+      requested.some((url) => url.includes(`/tracks/${trackNo}-`))
+
+    await page.goto('/')
+    await expect.poll(wasRequested('01')).toBe(true)
+    await expect.poll(wasRequested('02'), { timeout: 20000 }).toBe(true)
+
+    // Skip without ever pressing play: the track after the new one follows.
+    await nextButton(page).click()
+    await expect.poll(wasRequested('03'), { timeout: 20000 }).toBe(true)
+  })
+
   test('can be operated from the keyboard', async ({ page }) => {
     await page.goto('/')
     const button = page.getByRole('button', { name: 'Play' })
